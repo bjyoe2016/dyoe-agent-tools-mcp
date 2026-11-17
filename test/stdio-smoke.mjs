@@ -13,7 +13,7 @@ const client = new Client({ name: "dyoe-smoke", version: "1.0.0" });
 await client.connect(transport);
 
 const { tools } = await client.listTools();
-assert.equal(tools.length, 22, `expected 22 tools, got ${tools.length}`);
+assert.equal(tools.length, 23, `expected 23 tools, got ${tools.length}`);
 for (const r of catalog.routes) {
   const name = "dyoe_" + r.path.slice(1).replace(/[^a-z0-9]+/gi, "_").toLowerCase();
   const t = tools.find((x) => x.name === name);
@@ -32,4 +32,4 @@ assert.equal(out.status, 402);
 assert.equal(out.price_usd, 0.02, `/approve should quote $0.02, got ${out.price_usd}`);
 console.log(`\nunpaid dyoe_approve -> HTTP ${out.status}, payment_required, quoted $${out.price_usd} on ${out.network}, x402Version ${out.x402Version}, payTo ${out.payTo}`);
 await client.close();
-console.log("stdio smoke: ok (22 tools match catalog.json; unpaid call returned 402; nothing paid)");
+console.log("stdio smoke: ok (23 tools match catalog.json; unpaid call returned 402; nothing paid)");

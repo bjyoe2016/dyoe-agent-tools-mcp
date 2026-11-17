@@ -1,8 +1,8 @@
 {
   "name": "dyoe-trust-mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "mcpName": "io.github.bjyoe2016/dyoe-trust-mcp",
-  "description": "MCP server for DYOE's 22 pay-per-call x402 tools: scam and trust checks, payment pre-flight, wallet screening, agent approvals, contacts and data. USDC on Base.",
+  "description": "MCP server for DYOE's 23 pay-per-call x402 tools: scam and trust checks, payment pre-flight, wallet screening, agent approvals, contacts and data. USDC on Base.",
   "type": "module",
   "main": "index.js",
   "bin": {

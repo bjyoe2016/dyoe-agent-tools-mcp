@@ -2,19 +2,19 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.bjyoe2016/dyoe-trust-mcp",
   "title": "DYOE Trust Tools (x402)",
-  "description": "22 pay-per-call x402 tools for agents: scam checks, payment pre-flight, approvals, data. USDC/Base",
+  "description": "23 pay-per-call x402 tools for agents: scam checks, payment pre-flight, approvals, data. USDC/Base",
   "repository": {
     "url": "https://github.com/bjyoe2016/dyoe-agent-tools-mcp",
     "source": "github"
   },
   "websiteUrl": "https://agents.dyoeway.org",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "dyoe-trust-mcp",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "transport": {
         "type": "stdio"
       },

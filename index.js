@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // dyoe-trust-mcp: the DYOE x402 tool shelf (agents.dyoeway.org) as an MCP stdio server.
 //
-// One MCP tool per live paid endpoint (22). Names, prices, descriptions and inputs come from
+// One MCP tool per live paid endpoint (23). Names, prices, descriptions and inputs come from
 // catalog.json, generated from the seller's catalog.js, which the seller's test suite keeps equal
 // to the live 402 challenges. The 402 is still the authority: every result reports the price the
 // endpoint actually quoted.

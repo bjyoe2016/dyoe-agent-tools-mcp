@@ -2,8 +2,8 @@
   "manifest_version": "0.3",
   "name": "dyoe-trust-mcp",
   "display_name": "DYOE Trust Tools (x402)",
-  "version": "1.0.0",
-  "description": "MCP server for DYOE's 22 pay-per-call x402 tools: scam and trust checks, payment pre-flight, wallet screening, agent approvals, contacts and data. USDC on Base.",
+  "version": "1.0.1",
+  "description": "MCP server for DYOE's 23 pay-per-call x402 tools: scam and trust checks, payment pre-flight, wallet screening, agent approvals, contacts and data. USDC on Base.",
   "long_description": "Each tool is one paid endpoint at agents.dyoeway.org, settled per call in USDC on Base via x402. Without a wallet the server runs in free PREVIEW mode and returns the 402 payment requirements. With a dedicated, low-balance wallet key it pays automatically, capped per call (default $0.10).",
   "author": {
     "name": "DYOE Way",
@@ -48,91 +48,95 @@
   "tools": [
     {
       "name": "dyoe_verify",
-      "description": "DYOE Trust Check ($0.01). Check whether a website, business, or wallet is a scam before an agent trusts or pays it — fraud, phishing and rug-risk screening. Returns verdict (safe/caution/avoid), trust_score, domain age, red_flags. Input: ?target=domain"
+      "description": "DYOE Trust Check ($0.01). Use when an agent is about to trust or pay a new website, merchant or counterparty: a trust check before payment. Is this website or business a scam? Fraud, phishing and rug-risk screen of a domain or URL. Returns verdict (safe/caution/avoid), trust_score, domain age, red_flags and a signed attestation. Proceed on safe, pause on caution, stop on avoid. Input: ?target=domain"
     },
     {
       "name": "dyoe_transaction",
-      "description": "DYOE Payment Pre-Flight ($0.10). Vet an entire payment before an agent sends money: is the counterparty site legit, is the payee wallet sanctioned or disposable, is the amount within policy. Returns proceed/caution/stop, reasons, and a signed attestation — one go/no-go instead of three calls. Input: ?domain=merchant.com&wallet=0x...&amount=500"
+      "description": "DYOE Payment Pre-Flight ($0.10). Use when an agent needs a payment preflight: check before sending money to a merchant or wallet. One preflight transaction call: is the counterparty site legit, is the payee wallet OFAC-sanctioned or an empty, disposable address, is the amount over the policy line? Returns proceed/caution/stop, reasons and a signed attestation: one go/no-go instead of three calls. Input: ?domain=merchant.com&wallet=0x...&amount=500"
     },
     {
       "name": "dyoe_wallet",
-      "description": "DYOE Wallet Screening ($0.05). Screen a crypto wallet address before an agent sends funds to it: OFAC sanctions check, on-chain footprint (empty or disposable address), human-vouch overlay. Returns verdict (safe/caution/avoid), sanctioned flag, on-chain activity, red_flags. Input: ?address=0x..."
+      "description": "DYOE Wallet Screening ($0.05). Use when an agent needs a wallet risk check before sending funds to a crypto address. Screens the address against the OFAC sanctions list and reads its on-chain footprint on Base (tx count, balance, contract or not; flags an empty, disposable address), with a human-vouch overlay. Returns verdict (safe/caution/avoid), sanctioned flag, on_chain activity, red_flags and a signed attestation. Input: ?address=0x..."
     },
     {
       "name": "dyoe_approve",
-      "description": "DYOE Policy Authorization ($0.02). Approve or deny an agent action instantly against a human-set policy — no waiting. Returns a signed decision receipt; anything over the policy line escalates to a human. Input: ?action=&counterparty=&amount= (counterparty required)"
+      "description": "DYOE Policy Authorization ($0.02). Use when an agent needs a yes or no on an action before it acts, without waiting for a person. Approves or denies instantly against a human-set policy: a trust check on the counterparty plus an amount limit. Returns approved/denied/review_required with reasons and a signed receipt; anything over the policy line or with a caution counterparty escalates to /review. Input: ?action=&counterparty=&amount= (counterparty required)"
     },
     {
       "name": "dyoe_review",
-      "description": "DYOE Human Sign-Off ($15.00). Get a named human to review an agent action against a checklist and sign off on it. Poll /api/task?id=<id> for the signed receipt. Priced on the amount at stake. Input: ?action=&counterparty=&amount= (counterparty required)"
+      "description": "DYOE Human Sign-Off ($15.00). Use when the stakes are high enough that a named human should sign off before an agent acts. A person reviews the action and counterparty and approves or denies; poll /api/task?id=<id> for the signed receipt. A counterparty that fails the trust check is denied at once. Input: ?action=&counterparty=&amount= (counterparty required)"
     },
     {
       "name": "dyoe_contacts",
-      "description": "DYOE Contact Extraction ($0.01). Extract public business emails, phone numbers, and social profiles from a website. Batch-safe contact enrichment for autonomous agents. Input: website URL. Returns structured JSON."
+      "description": "DYOE Contact Extraction ($0.01). Use when an agent needs an email lookup or phone lookup for a business website. Extracts public business emails, phone numbers and social profiles from the page plus up to 4 same-site contact/about pages, then its privacy page if those list none. Verified or free: if no email or phone is found, or the site blocks us, the payment is not settled. Batch-safe contact enrichment for autonomous agents. Input: website URL. Returns structured JSON."
     },
     {
       "name": "dyoe_intel",
-      "description": "DYOE Company Research ($0.10). Research a company or website in one call: what they do, legitimacy verdict, domain age, how to reach them, social presence, scam red flags — background checks for agents. Sources disclosed, not a black box: RDAP registry domain age, HTTPS reachability, on-page contact signals, DYOE human-vouch registry. Input: ?target=domain"
+      "description": "DYOE Company Research ($0.10). Use when an agent needs a background check on a company or website before dealing with it. One call: what they do, legitimacy verdict, domain age, how to reach them, social presence, scam red flags. Sources disclosed, not a black box: RDAP registry domain age, HTTPS reachability, on-page contact signals, DYOE human-vouch registry. Input: ?target=domain"
     },
     {
       "name": "dyoe_merchant",
-      "description": "DYOE Store Safety Check ($0.05). Is this online store safe to buy from? Scam/fraud check + trust verdict (safe/caution/avoid) + store signals (checkout, returns, payment methods) — counterparty trust for shopping & commerce agents before they pay. Input: ?url="
+      "description": "DYOE Store Safety Check ($0.05). Use when a shopping agent must verify seller trust before paying an online store. Is this store safe to buy from? Returns safe_to_buy, a trust verdict (safe/caution/avoid), trust_score, domain age, red_flags and store signals (cart/checkout, returns policy, payment methods mentioned on the page). Input: ?url="
     },
     {
       "name": "dyoe_audit",
-      "description": "DYOE Website Audit ($0.05). Score any website 0-100 for legitimacy, trust, SEO and contactability — due diligence on a company in one call. Returns a verdict plus prioritized fixes. Input: ?url=domain"
+      "description": "DYOE Website Audit ($0.05). Use when an agent needs a quick legitimacy and quality read on a website before relying on it. Scores any site 0-100 for legitimacy, trust, SEO and contactability; returns a grade, a legitimacy rating (strong/moderate/weak) and prioritized fixes. Input: ?url=domain"
     },
     {
       "name": "dyoe_reputation",
-      "description": "DYOE Reputation History ($0.05). Look up the track record of any domain or wallet: how many times it has been assessed, verdict history, times flagged, first and last seen, a reputation score and a signed credential — a credit score for counterparties. Computed only from DYOE's own logged prior assessments; thin history is labeled as such. Input: ?target="
+      "description": "DYOE Reputation History ($0.05). Use when an agent wants a counterparty's track record, not just a fresh check. Look up any domain or wallet: how many times it has been assessed, verdict history, times flagged, first and last seen, a reputation score and a signed credential. Computed only from DYOE's own logged prior assessments; thin history is labeled as such. Input: ?target="
     },
     {
       "name": "dyoe_credential_org",
-      "description": "DYOE Org Credential ($0.10). Issue a signed, independently verifiable credential that a business domain passed a trust check — returns verdict, trust_score and domain_age. Input: ?domain="
+      "description": "DYOE Org Credential ($0.10). Use when an agent or business needs portable proof that a domain passed a trust check. Issues a signed, independently verifiable credential (valid 7 days) with verdict, trust_score and domain_age_days. Input: ?domain="
     },
     {
       "name": "dyoe_token",
-      "description": "DYOE Token Intelligence ($0.05). Look up a token's price and market data plus a scam and rug-risk read on the project behind the coin — market data and counterparty trust in one call. Input: ?symbol="
+      "description": "DYOE Token Intelligence ($0.05). Use when a trading agent needs a coin's market data and a read on the project behind it. Returns price, 24h change, market cap and rank, plus project_risk (low/medium/high/unknown) from a scam and rug-risk trust check on the project's official site. Input: ?symbol="
     },
     {
       "name": "dyoe_extract",
-      "description": "DYOE Text Extraction ($0.01). Extract clean main text content from any web page (no nav/ads) — for research & summarizing agents. Input: ?url="
+      "description": "DYOE Text Extraction ($0.01). Use when a research or summarizing agent needs the readable text of a web page. Extracts clean main text (no scripts, nav, header, footer or forms) with title and word count. Input: ?url="
     },
     {
       "name": "dyoe_metadata",
-      "description": "DYOE Page Metadata ($0.01). Extract title, description, OpenGraph image, favicon & canonical from any URL — link previews & summaries. Input: ?url="
+      "description": "DYOE Page Metadata ($0.01). Use when an agent needs a link preview or a quick read of what a URL is. Extracts title, description, OpenGraph title/image/type, site name, favicon, canonical URL and language. Input: ?url="
     },
     {
       "name": "dyoe_crypto",
-      "description": "DYOE Crypto Price ($0.01). Live crypto price + 24h change, market cap & volume for any coin — for trading agents. Input: ?symbol=btc"
+      "description": "DYOE Crypto Price ($0.01). Use when a trading agent needs the current price of a coin. Live crypto price + 24h change, market cap & volume for any coin. Input: ?symbol=btc"
     },
     {
       "name": "dyoe_market",
-      "description": "DYOE Crypto Market ($0.01). Global crypto market overview — total market cap, 24h change, BTC/ETH dominance. Input: (none)"
+      "description": "DYOE Crypto Market ($0.01). Use when an agent needs the state of the whole crypto market. Global overview: total market cap, 24h volume and change, BTC/ETH dominance, number of active coins. Input: (none)"
     },
     {
       "name": "dyoe_trending",
-      "description": "DYOE Trending Coins ($0.01). The coins trending right now — for trading & research agents. Input: (none)"
+      "description": "DYOE Trending Coins ($0.01). Use when a trading or research agent wants to know which coins are getting attention right now. Returns the top 7 trending coins with symbol, name and market-cap rank. Input: (none)"
     },
     {
       "name": "dyoe_movers",
-      "description": "DYOE Top Movers ($0.01). Top gainers & losers (24h) across the top 100 coins — for trading agents. Input: (none)"
+      "description": "DYOE Top Movers ($0.01). Use when a trading agent wants the day's biggest moves. Top 5 gainers and top 5 losers (24h) across the top 100 coins by market cap. Input: (none)"
     },
     {
       "name": "dyoe_fx",
-      "description": "DYOE Currency Conversion ($0.01). Currency conversion + live exchange rate (ECB data). Input: ?from=USD&to=EUR&amount=100"
+      "description": "DYOE Currency Conversion ($0.01). Use when an agent needs to convert an amount between currencies. Live exchange rate (ECB data) plus the converted amount. Input: ?from=USD&to=EUR&amount=100"
     },
     {
       "name": "dyoe_weather",
-      "description": "DYOE Weather ($0.01). Current conditions + 3-day forecast for any city — for travel & planning agents. Input: ?city=Atlanta"
+      "description": "DYOE Weather ($0.01). Use when a travel or planning agent needs the weather in a city. Current conditions (temperature, humidity, wind) + 3-day high/low forecast. Input: ?city=Atlanta"
     },
     {
       "name": "dyoe_wiki",
-      "description": "DYOE Topic Summary ($0.01). Factual summary of any topic from Wikipedia — for research agents. Input: ?topic=Bitcoin"
+      "description": "DYOE Topic Summary ($0.01). Use when a research agent needs a short factual summary of a topic. Returns the Wikipedia summary, short description and page link. Input: ?topic=Bitcoin"
     },
     {
       "name": "dyoe_destination",
-      "description": "DYOE Destination Intel ($0.05). Get what a trip-planning agent needs before it books, in one call: weather and 3-day forecast, local currency with live FX from USD, and a scam check on the booking site before it pays. Input: ?city=Athens&date=2026-11-20&currency=EUR&booking=hotel-site.com&budget=1500"
+      "description": "DYOE Destination Intel ($0.05). Use when a trip-planning agent is about to book. One call: weather and 3-day forecast, local currency with live FX from USD, and a scam check on the booking site before it pays. Input: ?city=Athens&date=2026-11-20&currency=EUR&booking=hotel-site.com&budget=1500"
+    },
+    {
+      "name": "dyoe_x402_check",
+      "description": "DYOE x402 Check-Up ($0.05). Use when a seller wants to test their own x402 endpoint the way buyers and indexers see it: returns 402 unpaid, terms parse, payTo valid, price within the $0.10 default client cap, v1 body + v2 header, description under 500 chars, input schema present, response time. Returns pass/warn/fail with a fix list. Free if the URL is bad or unreachable. Input: ?url=https://seller/paid-path&method=GET|POST"
     }
   ],
   "user_config": {
