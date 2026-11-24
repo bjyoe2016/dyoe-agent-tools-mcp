@@ -1,6 +1,9 @@
 <!-- mcp-name: io.github.bjyoe2016/dyoe-trust-mcp -->
 # dyoe-trust-mcp
 
+[![bjyoe2016/dyoe-agent-tools-mcp MCP server](https://glama.ai/mcp/servers/bjyoe2016/dyoe-agent-tools-mcp/badges/score.svg)](https://glama.ai/mcp/servers/bjyoe2016/dyoe-agent-tools-mcp)
+
+
 MCP server for **DYOE**, the trust layer for AI agents. It gives Claude, Cursor or any MCP client 23 pay-per-call tools
 from [agents.dyoeway.org](https://agents.dyoeway.org): scam and fraud checks, payment pre-flight, wallet screening,
 policy approval and human sign-off, contact extraction, company research, and data tools. Every call settles in
