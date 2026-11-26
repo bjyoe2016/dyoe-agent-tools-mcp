@@ -15,6 +15,10 @@ policy approval and human sign-off, contact extraction, company research, and da
   your machine (stdio) and signs each payment locally. Each call is capped at `DYOE_MAX_PAYMENT_USD`
   (default `0.10`). Tools priced above the cap (`dyoe_review`, $15) are refused until you raise it.
 
+## Pre-payment guard
+
+Agents that pay x402 endpoints (AgentKit, `x402Client`, or x402-fetch) can also use [`dyoe-agentkit-guard`](https://www.npmjs.com/package/dyoe-agentkit-guard) (`npm install dyoe-agentkit-guard`). Before the wallet signs, it checks the payee with [DYOE `/verify`](https://agents.dyoeway.org/verify) and refuses the payment if the verdict is missing, expired, mismatched, or failed. It does not hold or see a signing key. MIT. Homepage: https://agents.dyoeway.org. Zero-cost demo: `npx dyoe-guard-demo`.
+
 ## Install
 
 ### Claude Desktop
