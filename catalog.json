@@ -54,6 +54,18 @@
           "description": "Amount in USD being considered",
           "example": 500,
           "required": false
+        },
+        "network": {
+          "type": "string",
+          "description": "Payment network, signed into the attestation (e.g. base or eip155:8453). Omitted = receipt not bound to a network",
+          "example": "base",
+          "required": false
+        },
+        "asset": {
+          "type": "string",
+          "description": "Payment asset, signed into the attestation (e.g. USDC or a token address). Omitted = receipt not bound to an asset",
+          "example": "USDC",
+          "required": false
         }
       }
     },
