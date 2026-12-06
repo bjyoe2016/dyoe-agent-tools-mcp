@@ -1,19 +1,19 @@
 {
   "origin": "https://agents.dyoeway.org",
-  "generatedFrom": "catalog.js (seller repo)",
-  "generatedAt": "2026-11-09",
+  "generatedFrom": "catalog.js (seller repo) + FREE_ROUTES (scripts/sync-catalog.mjs)",
+  "generatedAt": "2026-12-06",
   "routes": [
     {
       "path": "/verify",
       "price": "$0.01",
       "serviceName": "DYOE Trust Check",
-      "description": "Use when an agent is about to trust or pay a new website, merchant or counterparty: a trust check before payment. Is this website or business a scam? Fraud, phishing and rug-risk screen of a domain or URL. Returns verdict (safe/caution/avoid), trust_score, domain age, red_flags and a signed attestation. Proceed on safe, pause on caution, stop on avoid. Input: ?target=domain",
+      "description": "Use when an agent needs URL safety or a phishing link check: is this link safe before it clicks, trusts or pays? Scam URL screen and trust check before payment. Checks a 390,000+ domain phishing list and flags lookalikes (fake bank, wallet and Microsoft logins), throwaway pages on free hosts and brand-new domains. Returns verdict (safe/caution/avoid), trust_score, domain age, red_flags, a signed attestation and an allow/review/deny decision. Input: ?target=url-or-domain",
       "tags": [
-        "trust",
+        "phishing",
+        "url-safety",
         "scam-check",
-        "fraud",
-        "domain-age",
-        "due-diligence"
+        "malicious-link",
+        "website-safety"
       ],
       "query": {
         "target": {
@@ -28,8 +28,9 @@
       "path": "/transaction",
       "price": "$0.10",
       "serviceName": "DYOE Payment Pre-Flight",
-      "description": "Use when an agent needs a payment preflight: check before sending money to a merchant or wallet. One preflight transaction call: is the counterparty site legit, is the payee wallet OFAC-sanctioned or an empty, disposable address, is the amount over the policy line? Returns proceed/caution/stop, reasons and a signed attestation: one go/no-go instead of three calls. Input: ?domain=merchant.com&wallet=0x...&amount=500",
+      "description": "Use when an agent needs a transaction risk score or payment preflight: check before sending money to a merchant or wallet. One preflight transaction call: is the counterparty site legit, is the payee wallet OFAC-sanctioned or an empty, disposable address, is the amount over the policy line? Returns proceed/caution/stop, reasons and a signed attestation: one go/no-go instead of three calls. Input: ?domain=merchant.com&wallet=0x...&amount=500",
       "tags": [
+        "payment-preflight",
         "payment-risk",
         "counterparty",
         "pre-flight",
@@ -60,13 +61,13 @@
       "path": "/wallet",
       "price": "$0.05",
       "serviceName": "DYOE Wallet Screening",
-      "description": "Use when an agent needs a wallet risk check before sending funds to a crypto address. Screens the address against the OFAC sanctions list and reads its on-chain footprint on Base (tx count, balance, contract or not; flags an empty, disposable address), with a human-vouch overlay. Returns verdict (safe/caution/avoid), sanctioned flag, on_chain activity, red_flags and a signed attestation. Input: ?address=0x...",
+      "description": "Use when an agent needs a wallet risk check or OFAC screening before sending funds to a crypto address. Screens the address against the OFAC sanctions list and reads its on-chain footprint on Base (tx count, balance, contract or not; flags an empty, disposable address), with a human-vouch overlay. Returns verdict (safe/caution/avoid), sanctioned flag, on_chain activity, red_flags and a signed attestation. Input: ?address=0x...",
       "tags": [
+        "wallet-risk",
         "wallet-screening",
         "ofac",
         "sanctions",
-        "compliance",
-        "crypto"
+        "compliance"
       ],
       "query": {
         "address": {
@@ -145,7 +146,7 @@
       "path": "/contacts",
       "price": "$0.01",
       "serviceName": "DYOE Contact Extraction",
-      "description": "Use when an agent needs an email lookup or phone lookup for a business website. Extracts public business emails, phone numbers and social profiles from the page plus up to 4 same-site contact/about pages, then its privacy page if those list none. Verified or free: if no email or phone is found, or the site blocks us, the payment is not settled. Batch-safe contact enrichment for autonomous agents. Input: website URL. Returns structured JSON.",
+      "description": "Use when an agent needs an email finder, email lookup or phone lookup for a business website. Extracts public business emails, phone numbers and social profiles from the page plus up to 4 same-site contact/about pages, then its privacy page if those list none. Verified or free: if no email or phone is found, or the site blocks us, the payment is not settled. Batch-safe contact enrichment for autonomous agents. Input: website URL. Returns structured JSON.",
       "tags": [
         "contacts",
         "email",
@@ -188,6 +189,7 @@
       "serviceName": "DYOE Store Safety Check",
       "description": "Use when a shopping agent must verify seller trust before paying an online store. Is this store safe to buy from? Returns safe_to_buy, a trust verdict (safe/caution/avoid), trust_score, domain age, red_flags and store signals (cart/checkout, returns policy, payment methods mentioned on the page). Input: ?url=",
       "tags": [
+        "verify-seller",
         "merchant-check",
         "ecommerce",
         "scam-check",
@@ -266,7 +268,7 @@
       "path": "/token",
       "price": "$0.05",
       "serviceName": "DYOE Token Intelligence",
-      "description": "Use when a trading agent needs a coin's market data and a read on the project behind it. Returns price, 24h change, market cap and rank, plus project_risk (low/medium/high/unknown) from a scam and rug-risk trust check on the project's official site. Input: ?symbol=",
+      "description": "Use when a trading agent needs a coin's market data and a read on the project behind it. Returns price, 24h change, market cap and rank, plus project_risk (low/medium/high/unknown) from a scam and rug-risk trust check on the project's official site. Market data and a trust check in one call. Input: ?symbol=",
       "tags": [
         "token",
         "crypto",
@@ -279,6 +281,33 @@
           "description": "Token symbol, e.g. btc",
           "example": "btc",
           "required": true
+        }
+      }
+    },
+    {
+      "path": "/token/verdict",
+      "price": "$0.02",
+      "serviceName": "DYOE Token Verdict",
+      "description": "Use when an agent is about to buy or swap a token on Base or Solana. Returns safe/caution/avoid/unknown with evidence: sell simulations (honeypot), tax, owner or mint/freeze authority, whale and LP concentration, live liquidity and real sells, plus a project-site trust check. Every signal names its source; unknown is never safe. Free quick read at /token/check. Input: ?address= (&chain=solana), or POST {tokenAddress, chain} with ax1-compatible fields.",
+      "tags": [
+        "token",
+        "rug-check",
+        "honeypot",
+        "trust",
+        "base"
+      ],
+      "query": {
+        "address": {
+          "type": "string",
+          "description": "Token contract address on Base",
+          "example": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          "required": true
+        },
+        "chain": {
+          "type": "string",
+          "description": "Chain the token lives on: base (default) or solana",
+          "example": "base",
+          "required": false
         }
       }
     },
@@ -453,7 +482,7 @@
       "path": "/destination",
       "price": "$0.05",
       "serviceName": "DYOE Destination Intel",
-      "description": "Use when a trip-planning agent is about to book. One call: weather and 3-day forecast, local currency with live FX from USD, and a scam check on the booking site before it pays. Input: ?city=Athens&date=2026-11-20&currency=EUR&booking=hotel-site.com&budget=1500",
+      "description": "Use when a trip-planning agent is about to book. One call: weather and 3-day forecast, local currency with live FX from USD, and a scam check on the booking site before it pays. Travel data and a booking-site trust check in one call. Input: ?city=Athens&date=2026-11-20&currency=EUR&booking=hotel-site.com&budget=1500",
       "tags": [
         "travel",
         "trip-planning",
@@ -517,6 +546,34 @@
           "type": "string",
           "description": "GET (default) or POST",
           "example": "GET",
+          "required": false
+        }
+      }
+    },
+    {
+      "path": "/token/check",
+      "tool": "dyoe_check_token",
+      "free": true,
+      "price": "Free",
+      "serviceName": "DYOE Token Check",
+      "description": "Use for a quick first screen of a token on Base or Solana before deciding whether to pay for the full verdict. Returns safe/caution/avoid/unknown with a one-line reason and the flags found. Free: no wallet, no payment, never signs anything. For full sourced evidence (sell simulations, tax, authorities, holder and LP concentration, liquidity, project-site trust check, signed attestation) use dyoe_token_verdict ($0.02). Input: address (&chain=solana).",
+      "tags": [
+        "token",
+        "rug-check",
+        "honeypot",
+        "free"
+      ],
+      "query": {
+        "address": {
+          "type": "string",
+          "description": "Token contract address (0x… on Base, base58 mint on Solana)",
+          "example": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          "required": true
+        },
+        "chain": {
+          "type": "string",
+          "description": "Chain the token lives on: base (default) or solana",
+          "example": "base",
           "required": false
         }
       }

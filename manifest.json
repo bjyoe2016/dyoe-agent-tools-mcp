@@ -2,9 +2,9 @@
   "manifest_version": "0.3",
   "name": "dyoe-trust-mcp",
   "display_name": "DYOE Trust Tools (x402)",
-  "version": "1.0.1",
-  "description": "MCP server for DYOE's 23 pay-per-call x402 tools: scam and trust checks, payment pre-flight, wallet screening, agent approvals, contacts and data. USDC on Base.",
-  "long_description": "Each tool is one paid endpoint at agents.dyoeway.org, settled per call in USDC on Base via x402. Without a wallet the server runs in free PREVIEW mode and returns the 402 payment requirements. With a dedicated, low-balance wallet key it pays automatically, capped per call (default $0.10).",
+  "version": "1.1.0",
+  "description": "MCP server for DYOE's x402 tools: 24 pay-per-call tools (scam and trust checks, payment pre-flight, wallet screening, token risk verdicts for Base and Solana, approvals, data) plus a free token check. USDC on Base.",
+  "long_description": "Each tool is one paid endpoint at agents.dyoeway.org, settled per call in USDC on Base via x402. Without a wallet the server runs in free PREVIEW mode and returns the 402 payment requirements. With a dedicated, low-balance wallet key it pays automatically, capped per call (default $0.10). dyoe_check_token is free and never pays; dyoe_token_verdict pays only DYOE's exact $0.02 terms.",
   "author": {
     "name": "DYOE Way",
     "url": "https://dyoeway.org"
@@ -29,7 +29,10 @@
     "wallet-screening",
     "base",
     "usdc",
-    "dyoe"
+    "dyoe",
+    "token-safety",
+    "honeypot",
+    "solana"
   ],
   "server": {
     "type": "node",
@@ -48,15 +51,15 @@
   "tools": [
     {
       "name": "dyoe_verify",
-      "description": "DYOE Trust Check ($0.01). Use when an agent is about to trust or pay a new website, merchant or counterparty: a trust check before payment. Is this website or business a scam? Fraud, phishing and rug-risk screen of a domain or URL. Returns verdict (safe/caution/avoid), trust_score, domain age, red_flags and a signed attestation. Proceed on safe, pause on caution, stop on avoid. Input: ?target=domain"
+      "description": "DYOE Trust Check ($0.01). Use when an agent needs URL safety or a phishing link check: is this link safe before it clicks, trusts or pays? Scam URL screen and trust check before payment. Checks a 390,000+ domain phishing list and flags lookalikes (fake bank, wallet and Microsoft logins), throwaway pages on free hosts and brand-new domains. Returns verdict (safe/caution/avoid), trust_score, domain age, red_flags, a signed attestation and an allow/review/deny decision. Input: ?target=url-or-domain"
     },
     {
       "name": "dyoe_transaction",
-      "description": "DYOE Payment Pre-Flight ($0.10). Use when an agent needs a payment preflight: check before sending money to a merchant or wallet. One preflight transaction call: is the counterparty site legit, is the payee wallet OFAC-sanctioned or an empty, disposable address, is the amount over the policy line? Returns proceed/caution/stop, reasons and a signed attestation: one go/no-go instead of three calls. Input: ?domain=merchant.com&wallet=0x...&amount=500"
+      "description": "DYOE Payment Pre-Flight ($0.10). Use when an agent needs a transaction risk score or payment preflight: check before sending money to a merchant or wallet. One preflight transaction call: is the counterparty site legit, is the payee wallet OFAC-sanctioned or an empty, disposable address, is the amount over the policy line? Returns proceed/caution/stop, reasons and a signed attestation: one go/no-go instead of three calls. Input: ?domain=merchant.com&wallet=0x...&amount=500"
     },
     {
       "name": "dyoe_wallet",
-      "description": "DYOE Wallet Screening ($0.05). Use when an agent needs a wallet risk check before sending funds to a crypto address. Screens the address against the OFAC sanctions list and reads its on-chain footprint on Base (tx count, balance, contract or not; flags an empty, disposable address), with a human-vouch overlay. Returns verdict (safe/caution/avoid), sanctioned flag, on_chain activity, red_flags and a signed attestation. Input: ?address=0x..."
+      "description": "DYOE Wallet Screening ($0.05). Use when an agent needs a wallet risk check or OFAC screening before sending funds to a crypto address. Screens the address against the OFAC sanctions list and reads its on-chain footprint on Base (tx count, balance, contract or not; flags an empty, disposable address), with a human-vouch overlay. Returns verdict (safe/caution/avoid), sanctioned flag, on_chain activity, red_flags and a signed attestation. Input: ?address=0x..."
     },
     {
       "name": "dyoe_approve",
@@ -68,7 +71,7 @@
     },
     {
       "name": "dyoe_contacts",
-      "description": "DYOE Contact Extraction ($0.01). Use when an agent needs an email lookup or phone lookup for a business website. Extracts public business emails, phone numbers and social profiles from the page plus up to 4 same-site contact/about pages, then its privacy page if those list none. Verified or free: if no email or phone is found, or the site blocks us, the payment is not settled. Batch-safe contact enrichment for autonomous agents. Input: website URL. Returns structured JSON."
+      "description": "DYOE Contact Extraction ($0.01). Use when an agent needs an email finder, email lookup or phone lookup for a business website. Extracts public business emails, phone numbers and social profiles from the page plus up to 4 same-site contact/about pages, then its privacy page if those list none. Verified or free: if no email or phone is found, or the site blocks us, the payment is not settled. Batch-safe contact enrichment for autonomous agents. Input: website URL. Returns structured JSON."
     },
     {
       "name": "dyoe_intel",
@@ -92,7 +95,11 @@
     },
     {
       "name": "dyoe_token",
-      "description": "DYOE Token Intelligence ($0.05). Use when a trading agent needs a coin's market data and a read on the project behind it. Returns price, 24h change, market cap and rank, plus project_risk (low/medium/high/unknown) from a scam and rug-risk trust check on the project's official site. Input: ?symbol="
+      "description": "DYOE Token Intelligence ($0.05). Use when a trading agent needs a coin's market data and a read on the project behind it. Returns price, 24h change, market cap and rank, plus project_risk (low/medium/high/unknown) from a scam and rug-risk trust check on the project's official site. Market data and a trust check in one call. Input: ?symbol="
+    },
+    {
+      "name": "dyoe_token_verdict",
+      "description": "DYOE Token Verdict ($0.02). Use when an agent is about to buy or swap a token on Base or Solana. Returns safe/caution/avoid/unknown with evidence: sell simulations (honeypot), tax, owner or mint/freeze authority, whale and LP concentration, live liquidity and real sells, plus a project-site trust check. Every signal names its source; unknown is never safe. Free quick read at /token/check. Input: ?address= (&chain=solana), or POST {tokenAddress, chain} with ax1-compatible fields."
     },
     {
       "name": "dyoe_extract",
@@ -132,11 +139,15 @@
     },
     {
       "name": "dyoe_destination",
-      "description": "DYOE Destination Intel ($0.05). Use when a trip-planning agent is about to book. One call: weather and 3-day forecast, local currency with live FX from USD, and a scam check on the booking site before it pays. Input: ?city=Athens&date=2026-11-20&currency=EUR&booking=hotel-site.com&budget=1500"
+      "description": "DYOE Destination Intel ($0.05). Use when a trip-planning agent is about to book. One call: weather and 3-day forecast, local currency with live FX from USD, and a scam check on the booking site before it pays. Travel data and a booking-site trust check in one call. Input: ?city=Athens&date=2026-11-20&currency=EUR&booking=hotel-site.com&budget=1500"
     },
     {
       "name": "dyoe_x402_check",
       "description": "DYOE x402 Check-Up ($0.05). Use when a seller wants to test their own x402 endpoint the way buyers and indexers see it: returns 402 unpaid, terms parse, payTo valid, price within the $0.10 default client cap, v1 body + v2 header, description under 500 chars, input schema present, response time. Returns pass/warn/fail with a fix list. Free if the URL is bad or unreachable. Input: ?url=https://seller/paid-path&method=GET|POST"
+    },
+    {
+      "name": "dyoe_check_token",
+      "description": "DYOE Token Check (free). Use for a quick first screen of a token on Base or Solana before deciding whether to pay for the full verdict. Returns safe/caution/avoid/unknown with a one-line reason and the flags found. Free: no wallet, no payment, never signs anything. For full sourced evidence (sell simulations, tax, authorities, holder and LP concentration, liquidity, project-site trust check, signed attestation) use dyoe_token_verdict ($0.02). Input: address (&chain=solana)."
     }
   ],
   "user_config": {
