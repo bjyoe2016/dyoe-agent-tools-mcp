@@ -288,7 +288,7 @@
       "path": "/token/verdict",
       "price": "$0.02",
       "serviceName": "DYOE Token Verdict",
-      "description": "Use when an agent is about to buy or swap a token on Base or Solana. Returns safe/caution/avoid/unknown with evidence: sell simulations (honeypot), tax, owner or mint/freeze authority, whale and LP concentration, live liquidity and real sells, plus a project-site trust check. Every signal names its source; unknown is never safe. Free quick read at /token/check. Input: ?address= (&chain=solana), or POST {tokenAddress, chain} with ax1-compatible fields.",
+      "description": "Use when an agent is about to buy or swap a token on Base or Solana: is this token safe? Rug check and honeypot check before swap. Returns safe/caution/avoid/unknown with evidence: sell simulations, tax, owner or mint/freeze authority, whale and LP concentration, liquidity and real sells, plus a site trust check. Each signal names its source; unknown is never safe. Free quick read: /token/check. Input: ?address= (&chain=solana), or POST {tokenAddress, chain} (ax1-compatible).",
       "tags": [
         "token",
         "rug-check",
