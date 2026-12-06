@@ -17,7 +17,7 @@
   ],
   "scripts": {
     "start": "node index.js",
-    "test": "node test/stdio-smoke.mjs && node test/token-payments.test.mjs",
+    "test": "node test/stdio-smoke.mjs && node test/token-payments.test.mjs && node test/budget.test.mjs",
     "sync-catalog": "node scripts/sync-catalog.mjs"
   },
   "engines": {

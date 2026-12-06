@@ -18,6 +18,11 @@ startCommand:
         title: Max payment per call (USD)
         default: 0.1
         description: Calls priced above this are refused locally. /review costs $15.
+      maxTotalUsd:
+        type: number
+        title: Total budget until restart (USD)
+        default: 1
+        description: Paid calls past this total are refused before signing. Stops a looping agent from spending.
     required: []
   commandFunction: |-
     (config) => ({
@@ -25,7 +30,8 @@ startCommand:
       args: ['-y', 'dyoe-trust-mcp'],
       env: {
         ...(config.walletPrivateKey ? { WALLET_PRIVATE_KEY: config.walletPrivateKey } : {}),
-        ...(config.maxPaymentUsd != null ? { DYOE_MAX_PAYMENT_USD: String(config.maxPaymentUsd) } : {})
+        ...(config.maxPaymentUsd != null ? { DYOE_MAX_PAYMENT_USD: String(config.maxPaymentUsd) } : {}),
+        ...(config.maxTotalUsd != null ? { DYOE_MAX_TOTAL_USD: String(config.maxTotalUsd) } : {})
       }
     })
   exampleConfig: {}

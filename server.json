@@ -33,6 +33,14 @@
           "isSecret": false,
           "format": "number",
           "default": "0.10"
+        },
+        {
+          "name": "DYOE_MAX_TOTAL_USD",
+          "description": "Optional total spending budget in USD until the server restarts (default 1.00). Paid calls past it are refused before signing.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "number",
+          "default": "1.00"
         }
       ]
     }

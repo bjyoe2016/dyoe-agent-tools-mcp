@@ -30,6 +30,58 @@ export function parseCap(raw) {
   return Number.isFinite(usd) ? { ok: true, usd } : { ok: false, error: `DYOE_MAX_PAYMENT_USD="${s}" is not finite` };
 }
 
+// DYOE_MAX_TOTAL_USD: the most this server may spend in total before it restarts. Unset -> 1.00.
+// Set but not a finite number >= 0 -> error, and every paid call is refused (never guess a budget).
+export function parseTotal(raw) {
+  if (raw == null || String(raw).trim() === "") return { ok: true, usd: 1 };
+  const s = String(raw).trim();
+  if (!/^\d+(\.\d+)?$/.test(s)) return { ok: false, error: `DYOE_MAX_TOTAL_USD="${s}" is not a number >= 0` };
+  const usd = Number(s);
+  return Number.isFinite(usd) ? { ok: true, usd } : { ok: false, error: `DYOE_MAX_TOTAL_USD="${s}" is not finite` };
+}
+
+const fmtUsd = (atomic) => "$" + (Number(atomic) / 1e6).toFixed(2);
+
+// The total spending budget. Amounts are atomic USDC (BigInt), so there is no float drift.
+// A payment is HELD the moment its 402 is selected, before signing, so concurrent calls cannot
+// together overshoot. After the call: not_settled releases the hold; settled and unknown keep it
+// as spent (an unclear outcome counts as spent, never as free).
+export function createBudget(totalUsd) {
+  const total = BigInt(Math.round(totalUsd * 1e6));
+  let spent = 0n, held = 0n;
+  const remaining = () => total - spent - held;
+  return {
+    total,
+    remaining,
+    snapshot: () => ({ total_usd: Number(total) / 1e6, spent_usd: Number(spent) / 1e6, held_usd: Number(held) / 1e6, remaining_usd: Number(remaining()) / 1e6 }),
+    // Wrap an x402-fetch selector: refuse before signing if the chosen 402 is over the per-call
+    // cap or would exceed the remaining budget; otherwise hold its amount and report it via onHold.
+    guard(inner, maxValue, onHold) {
+      return (accepts, network, scheme) => {
+        const a = inner(accepts, network, scheme);
+        const amt = BigInt(a.maxAmountRequired);
+        if (amt > maxValue) throw new Error(`Refused before signing: the 402 asks ${fmtUsd(amt)}, above the per-call cap of ${fmtUsd(maxValue)}`);
+        if (amt > remaining()) throw new Error(`Refused before signing: ${fmtUsd(amt)} would exceed DYOE_MAX_TOTAL_USD (${fmtUsd(spent + held)} used of ${fmtUsd(total)}, ${fmtUsd(remaining())} left)`);
+        held += amt;
+        onHold(amt);
+        return a;
+      };
+    },
+    settle(amt, outcome) {
+      held -= amt;
+      if (outcome !== "not_settled") spent += amt;
+    },
+  };
+}
+
+// Plain selector for non-strict routes: the first "exact" option on the signer's network.
+export function exactSelector(accepts, network) {
+  const nets = Array.isArray(network) ? network : network ? [network] : null;
+  const a = (Array.isArray(accepts) ? accepts : []).find((x) => x.scheme === "exact" && (!nets || nets.includes(x.network)));
+  if (!a) throw new Error("Refused before signing: no exact-scheme payment option on this wallet's network");
+  return a;
+}
+
 const EVM = /^0x[0-9a-fA-F]{40}$/;
 const SOL = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/; // base58, Solana pubkey length
 

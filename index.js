@@ -12,6 +12,8 @@
 //   - WALLET_PRIVATE_KEY set (a dedicated, low-balance Base wallet holding USDC): calls are paid via
 //     x402-fetch, capped per call at DYOE_MAX_PAYMENT_USD (default 0.10). Tools priced above the cap
 //     (e.g. /review at $15) are refused locally until the cap is raised deliberately.
+//   - TOTAL budget: DYOE_MAX_TOTAL_USD (default 1.00) until the server restarts. Each quoted amount is
+//     held before signing; failed payments are released, unclear ones count as spent.
 //   - FREE routes (catalog free:true) are plain unpaid GETs even when a wallet is set. If one ever
 //     answers 402, the call is refused; nothing is signed.
 //   - STRICT routes (pay-guard.js, 1.1.0: /token/verdict) pay only a 402 whose scheme, network,
@@ -23,7 +25,7 @@ import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { STRICT, strictSelector, priceToAtomic, parseCap, validateTokenArgs, settlementStatus } from "./pay-guard.js";
+import { STRICT, strictSelector, priceToAtomic, parseCap, parseTotal, createBudget, exactSelector, validateTokenArgs, settlementStatus } from "./pay-guard.js";
 
 const PKG = JSON.parse(fs.readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"));
 const CATALOG = JSON.parse(fs.readFileSync(fileURLToPath(new URL("./catalog.json", import.meta.url)), "utf8"));
@@ -31,26 +33,23 @@ const BASE = (process.env.DYOE_BASE_URL || CATALOG.origin).replace(/\/$/, "");
 const KEY = process.env.WALLET_PRIVATE_KEY || "";
 const CAP = parseCap(process.env.DYOE_MAX_PAYMENT_USD);
 const MAX_USD = CAP.ok ? CAP.usd : 0;
+const TOTAL = parseTotal(process.env.DYOE_MAX_TOTAL_USD);
+const BUDGET = createBudget(TOTAL.ok ? TOTAL.usd : 0);
 const usd = (s) => Number(String(s).replace(/[$,]/g, ""));
 
-let payFetch = null;
-async function payingFetch() {
-  if (payFetch) return payFetch;
+// A paying fetch per call. The selector holds the quoted amount against the total budget before
+// anything is signed; onHold tells callRoute what to settle afterwards.
+async function payingFetch(route, onHold) {
   const [{ wrapFetchWithPayment }, { privateKeyToAccount }] = await Promise.all([import("x402-fetch"), import("viem/accounts")]);
-  payFetch = wrapFetchWithPayment(fetch, privateKeyToAccount(KEY), BigInt(Math.round(MAX_USD * 1e6)));
-  return payFetch;
+  const strict = STRICT.has(route.path);
+  const maxValue = strict ? priceToAtomic(route.price) : BigInt(Math.round(MAX_USD * 1e6));
+  const inner = strict ? strictSelector({ origin: BASE, path: route.path, price: route.price }) : exactSelector;
+  return wrapFetchWithPayment(fetch, privateKeyToAccount(KEY), maxValue, BUDGET.guard(inner, maxValue, onHold));
 }
 
 export const toolName = (p) => "dyoe_" + p.replace(/^\//, "").replace(/[^a-z0-9]+/gi, "_").toLowerCase();
 const nameOf = (r) => r.tool || toolName(r.path);
 const isToken = (r) => r.path === "/token/check" || r.path === "/token/verdict";
-
-// A fresh paying fetch per STRICT call: capped at exactly the listed price, and the selector
-// validates the 402 that x402-fetch is about to sign (see pay-guard.js).
-async function strictFetch(route) {
-  const [{ wrapFetchWithPayment }, { privateKeyToAccount }] = await Promise.all([import("x402-fetch"), import("viem/accounts")]);
-  return wrapFetchWithPayment(fetch, privateKeyToAccount(KEY), priceToAtomic(route.price), strictSelector({ origin: BASE, path: route.path, price: route.price }));
-}
 
 function inputSchema(query) {
   const shape = {};
@@ -83,6 +82,7 @@ async function callRoute(route, args) {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(args || {})) if (v != null && v !== "") qs.set(k, String(v));
   const url = `${BASE}${route.path}${qs.toString() ? "?" + qs : ""}`;
+  let hold = null; // atomic USDC held against the total budget for this call, once a 402 is selected
   try {
     if (route.free) {
       // Free route: plain fetch, no payment wrapper, even with a wallet configured.
@@ -111,27 +111,36 @@ async function callRoute(route, args) {
       return text({ status: res.status, body }, !res.ok);
     }
     if (!CAP.ok) return text(`Refused locally: ${CAP.error}. Fix it (e.g. 0.10) before any paid call.`, true);
+    if (!TOTAL.ok) return text(`Refused locally: ${TOTAL.error}. Fix it (e.g. 1.00) before any paid call.`, true);
     if (price > MAX_USD) {
       return text(`Refused locally: ${route.path} costs ${route.price}, above DYOE_MAX_PAYMENT_USD=$${MAX_USD.toFixed(2)}. ` +
                   "Raise DYOE_MAX_PAYMENT_USD deliberately to allow it.", true);
     }
+    if (priceToAtomic(route.price) > BUDGET.remaining()) {
+      return text({ refused: true, reason: `${route.path} costs ${route.price}, more than the $${(Number(BUDGET.remaining()) / 1e6).toFixed(2)} left of DYOE_MAX_TOTAL_USD. Nothing was requested or paid. Raise DYOE_MAX_TOTAL_USD deliberately, or restart the server to start a new budget.`, budget: BUDGET.snapshot() }, true);
+    }
     const strict = STRICT.has(route.path);
     // One attempt only. A paid call is never retried automatically: if the outcome is unclear, a
     // retry could pay twice. The caller sees settlement_status and decides.
-    const res = await (strict ? await strictFetch(route) : await payingFetch())(url, { method: "GET", headers: { accept: "application/json" } });
+    const res = await (await payingFetch(route, (amt) => { hold = amt; }))(url, { method: "GET", headers: { accept: "application/json" } });
     const raw = await res.text();
     let body; try { body = JSON.parse(raw); } catch { body = raw; }
     const pr = res.headers.get("x-payment-response");
     let settlement = null; if (pr) { try { settlement = JSON.parse(Buffer.from(pr, "base64").toString()); } catch {} }
+    const settlement_status = hold == null ? "not_settled" : settlementStatus(res, settlement); // no hold = nothing was signed
+    if (hold != null) { BUDGET.settle(hold, settlement_status); hold = null; }
+    const budget = BUDGET.snapshot();
     if (strict) {
-      const settlement_status = settlementStatus(res, settlement);
       const charged = settlement_status === "settled" ? true : settlement_status === "not_settled" ? false : null;
-      return text({ status: res.status, charged, settlement_status, settlement, body,
-        ...(settlement_status === "unknown" ? { note: "Settlement could not be confirmed from the response. Do not retry blindly; check the payer wallet on Base before paying again." } : {}) }, !res.ok);
+      return text({ status: res.status, charged, settlement_status, settlement, body, budget,
+        ...(settlement_status === "unknown" ? { note: "Settlement could not be confirmed from the response. It is counted against DYOE_MAX_TOTAL_USD. Do not retry blindly; check the payer wallet on Base before paying again." } : {}) }, !res.ok);
     }
-    return text({ status: res.status, charged: !!(settlement && settlement.success !== false), settlement, body }, !res.ok);
+    return text({ status: res.status, charged: !!(settlement && settlement.success !== false), settlement_status, settlement, body, budget }, !res.ok);
   } catch (e) {
-    return text(`Error calling ${route.path}: ${e.message || e}`, true);
+    // A payment held but not confirmed (e.g. the network failed after signing) counts as spent.
+    if (hold != null) { BUDGET.settle(hold, "unknown"); hold = null; }
+    const b = BUDGET.snapshot();
+    return text(`Error calling ${route.path}: ${e.message || e}. Budget (DYOE_MAX_TOTAL_USD): $${b.spent_usd.toFixed(2)} spent, $${b.remaining_usd.toFixed(2)} left of $${b.total_usd.toFixed(2)}.`, true);
   }
 }
 
@@ -152,5 +161,6 @@ export function buildServer() {
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   await buildServer().connect(new StdioServerTransport());
   if (!CAP.ok) console.error(`dyoe-trust-mcp: ${CAP.error}. Paid calls will be refused until it is fixed.`);
-  console.error(`dyoe-trust-mcp ${PKG.version} (stdio): ${CATALOG.routes.length} tools, ${BASE}${KEY ? `, paying up to $${MAX_USD.toFixed(2)}/call` : " [PREVIEW: no wallet, nothing is paid]"}`);
+  if (!TOTAL.ok) console.error(`dyoe-trust-mcp: ${TOTAL.error}. Paid calls will be refused until it is fixed.`);
+  console.error(`dyoe-trust-mcp ${PKG.version} (stdio): ${CATALOG.routes.length} tools, ${BASE}${KEY ? `, paying up to $${MAX_USD.toFixed(2)}/call and $${(Number(BUDGET.total) / 1e6).toFixed(2)} in total` : " [PREVIEW: no wallet, nothing is paid]"}`);
 }

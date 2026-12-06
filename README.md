@@ -14,6 +14,9 @@ policy approval and human sign-off, contact extraction, company research, and da
 - **Paid mode.** Set `WALLET_PRIVATE_KEY` to a **dedicated, low-balance** Base wallet holding USDC. The key stays on
   your machine (stdio) and signs each payment locally. Each call is capped at `DYOE_MAX_PAYMENT_USD`
   (default `0.10`). Tools priced above the cap (`dyoe_review`, $15) are refused until you raise it.
+- **Total budget (new in 1.1.0).** `DYOE_MAX_TOTAL_USD` (default `1.00`) caps what the server spends in total until
+  it restarts. Once it is used up, paid calls are refused before anything is signed, so an agent stuck in a loop
+  cannot keep paying. Every paid result reports `budget` (spent, remaining).
 - **Token tools (new in 1.1.0).** `dyoe_check_token` is free and never pays or signs, even with a wallet set.
   `dyoe_token_verdict` ($0.02) pays only a 402 that matches DYOE's exact terms (Base USDC, DYOE's payTo, this
   endpoint, exactly $0.02), checked on the very challenge being signed. Works for Base and Solana tokens;
@@ -32,7 +35,8 @@ Windows: `%APPDATA%\Claude\claude_desktop_config.json`), then restart Claude:
       "args": ["-y", "dyoe-trust-mcp"],
       "env": {
         "WALLET_PRIVATE_KEY": "",
-        "DYOE_MAX_PAYMENT_USD": "0.10"
+        "DYOE_MAX_PAYMENT_USD": "0.10",
+        "DYOE_MAX_TOTAL_USD": "1.00"
       }
     }
   }
@@ -49,7 +53,7 @@ Add this to `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` (one proje
     "dyoe": {
       "command": "npx",
       "args": ["-y", "dyoe-trust-mcp"],
-      "env": { "WALLET_PRIVATE_KEY": "", "DYOE_MAX_PAYMENT_USD": "0.10" }
+      "env": { "WALLET_PRIVATE_KEY": "", "DYOE_MAX_PAYMENT_USD": "0.10", "DYOE_MAX_TOTAL_USD": "1.00" }
     }
   }
 }
@@ -98,6 +102,10 @@ Prices are what the endpoint charges per call. The live 402 is the authority, an
 - `dyoe_token_verdict` is capped at exactly its $0.02 price whatever `DYOE_MAX_PAYMENT_USD` says, reports
   `settlement_status` as `settled`, `not_settled` or `unknown`, and is never retried automatically.
 - An invalid `DYOE_MAX_PAYMENT_USD` (not a number >= 0) refuses every paid call instead of guessing a cap.
+- `DYOE_MAX_TOTAL_USD` is checked against the amount the 402 actually quotes, before signing, and concurrent calls
+  cannot together overshoot it. A failed payment is released back to the budget; one whose outcome is unclear
+  counts as spent. An invalid value refuses every paid call. The budget resets when the server restarts. To use
+  `dyoe_review` ($15), raise both `DYOE_MAX_PAYMENT_USD` and `DYOE_MAX_TOTAL_USD` deliberately.
 - `dyoe_approve` and `dyoe_review` act on your behalf: they record an approval request with DYOE.
 
 ## License
