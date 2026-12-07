@@ -1,4 +1,4 @@
-// pay-guard.js: payment safety for STRICT routes (1.1.0: /token/verdict).
+// pay-guard.js: payment safety for every paid route (1.1.0: /token/verdict only; 1.1.1: all).
 //
 // The check runs at the signing boundary. x402-fetch passes the accepts[] of the very 402 it is
 // about to pay to `paymentRequirementsSelector`, and signs whatever that selector returns. So the
@@ -10,6 +10,7 @@
 //   payTo = DYOE's revenue wallet, resource = <origin><path> (no query string).
 export const BASE_USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
 export const DYOE_PAY_TO = "0x834b189a1c087d0af169a905454979952f59e8ac";
+// Kept for compatibility. Since 1.1.1 index.js applies strictSelector to every paid route.
 export const STRICT = new Set(["/token/verdict"]);
 
 const lc = (s) => String(s || "").toLowerCase();
@@ -74,7 +75,7 @@ export function createBudget(totalUsd) {
   };
 }
 
-// Plain selector for non-strict routes: the first "exact" option on the signer's network.
+// Plain selector (no longer used by index.js since 1.1.1; kept for the budget unit test).
 export function exactSelector(accepts, network) {
   const nets = Array.isArray(network) ? network : network ? [network] : null;
   const a = (Array.isArray(accepts) ? accepts : []).find((x) => x.scheme === "exact" && (!nets || nets.includes(x.network)));

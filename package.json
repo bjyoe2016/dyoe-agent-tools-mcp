@@ -1,6 +1,6 @@
 {
   "name": "dyoe-trust-mcp",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "mcpName": "io.github.bjyoe2016/dyoe-trust-mcp",
   "description": "MCP server for DYOE's x402 tools: 24 pay-per-call tools (scam and trust checks, payment pre-flight, wallet screening, token risk verdicts for Base and Solana, approvals, data) plus a free token check. USDC on Base.",
   "type": "module",

@@ -16,7 +16,7 @@
 //     held before signing; failed payments are released, unclear ones count as spent.
 //   - FREE routes (catalog free:true) are plain unpaid GETs even when a wallet is set. If one ever
 //     answers 402, the call is refused; nothing is signed.
-//   - STRICT routes (pay-guard.js, 1.1.0: /token/verdict) pay only a 402 whose scheme, network,
+//   - EVERY paid route (pay-guard.js; 1.1.0 did this for /token/verdict only, 1.1.1 for all) pays only a 402 whose scheme, network,
 //     asset, payTo, resource and EXACT amount match DYOE's pinned terms, checked on the very
 //     challenge being signed. Settlement is reported as settled | not_settled | unknown, and a
 //     paid call is never retried automatically.
@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { STRICT, strictSelector, priceToAtomic, parseCap, parseTotal, createBudget, exactSelector, validateTokenArgs, settlementStatus } from "./pay-guard.js";
+import { strictSelector, priceToAtomic, parseCap, parseTotal, createBudget, validateTokenArgs, settlementStatus } from "./pay-guard.js";
 
 const PKG = JSON.parse(fs.readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"));
 const CATALOG = JSON.parse(fs.readFileSync(fileURLToPath(new URL("./catalog.json", import.meta.url)), "utf8"));
@@ -41,9 +41,10 @@ const usd = (s) => Number(String(s).replace(/[$,]/g, ""));
 // anything is signed; onHold tells callRoute what to settle afterwards.
 async function payingFetch(route, onHold) {
   const [{ wrapFetchWithPayment }, { privateKeyToAccount }] = await Promise.all([import("x402-fetch"), import("viem/accounts")]);
-  const strict = STRICT.has(route.path);
-  const maxValue = strict ? priceToAtomic(route.price) : BigInt(Math.round(MAX_USD * 1e6));
-  const inner = strict ? strictSelector({ origin: BASE, path: route.path, price: route.price }) : exactSelector;
+  // 1.1.1: every paid route is strict. Sign only a 402 that matches DYOE's pinned terms and the
+  // exact listed price; anything else is refused before signing.
+  const maxValue = priceToAtomic(route.price);
+  const inner = strictSelector({ origin: BASE, path: route.path, price: route.price });
   return wrapFetchWithPayment(fetch, privateKeyToAccount(KEY), maxValue, BUDGET.guard(inner, maxValue, onHold));
 }
 
@@ -119,7 +120,6 @@ async function callRoute(route, args) {
     if (priceToAtomic(route.price) > BUDGET.remaining()) {
       return text({ refused: true, reason: `${route.path} costs ${route.price}, more than the $${(Number(BUDGET.remaining()) / 1e6).toFixed(2)} left of DYOE_MAX_TOTAL_USD. Nothing was requested or paid. Raise DYOE_MAX_TOTAL_USD deliberately, or restart the server to start a new budget.`, budget: BUDGET.snapshot() }, true);
     }
-    const strict = STRICT.has(route.path);
     // One attempt only. A paid call is never retried automatically: if the outcome is unclear, a
     // retry could pay twice. The caller sees settlement_status and decides.
     const res = await (await payingFetch(route, (amt) => { hold = amt; }))(url, { method: "GET", headers: { accept: "application/json" } });
@@ -130,12 +130,9 @@ async function callRoute(route, args) {
     const settlement_status = hold == null ? "not_settled" : settlementStatus(res, settlement); // no hold = nothing was signed
     if (hold != null) { BUDGET.settle(hold, settlement_status); hold = null; }
     const budget = BUDGET.snapshot();
-    if (strict) {
-      const charged = settlement_status === "settled" ? true : settlement_status === "not_settled" ? false : null;
-      return text({ status: res.status, charged, settlement_status, settlement, body, budget,
-        ...(settlement_status === "unknown" ? { note: "Settlement could not be confirmed from the response. It is counted against DYOE_MAX_TOTAL_USD. Do not retry blindly; check the payer wallet on Base before paying again." } : {}) }, !res.ok);
-    }
-    return text({ status: res.status, charged: !!(settlement && settlement.success !== false), settlement_status, settlement, body, budget }, !res.ok);
+    const charged = settlement_status === "settled" ? true : settlement_status === "not_settled" ? false : null;
+    return text({ status: res.status, charged, settlement_status, settlement, body, budget,
+      ...(settlement_status === "unknown" ? { note: "Settlement could not be confirmed from the response. It is counted against DYOE_MAX_TOTAL_USD. Do not retry blindly; check the payer wallet on Base before paying again." } : {}) }, !res.ok);
   } catch (e) {
     // A payment held but not confirmed (e.g. the network failed after signing) counts as spent.
     if (hold != null) { BUDGET.settle(hold, "unknown"); hold = null; }

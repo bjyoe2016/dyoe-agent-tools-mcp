@@ -29,7 +29,8 @@ check(threw && b.snapshot().held_usd === 0, "over the remaining budget -> refuse
 threw = false; try { g(q(200000)); } catch (e) { threw = /per-call cap/.test(e.message); }
 check(threw, "over the per-call cap -> refused before signing");
 
-// ── mock seller: /token/verdict ($0.02, strict path) and /verify ($0.05, ordinary path) ─────
+// ── mock seller: /token/verdict ($0.02) and /verify ($0.01). Since 1.1.1 both are strict; scenario.tamper
+// rewrites /verify's 402 (payTo, asset, network, amount) to prove the older tools refuse it before signing.
 let scenario = {};
 let log = [];
 const srv = http.createServer((req, res) => {
@@ -40,9 +41,9 @@ const srv = http.createServer((req, res) => {
   const send = (status, body, headers = {}) => { res.writeHead(status, { "content-type": "application/json", ...headers }); res.end(JSON.stringify(body)); };
   const req402 = (path, amt) => ({ scheme: "exact", network: "base", maxAmountRequired: amt, resource: origin + path, description: "mock",
     mimeType: "application/json", payTo: PAY_TO, maxTimeoutSeconds: 60, asset: USDC, extra: { name: "USD Coin", version: "2" } });
-  const price = { "/token/verdict": "20000", "/verify": "50000" }[u.pathname];
+  const price = { "/token/verdict": "20000", "/verify": "10000" }[u.pathname];
   if (!price) return send(404, { error: "not found" });
-  if (!paid) return send(402, { x402Version: 1, error: "X-PAYMENT header is required", accepts: [req402(u.pathname, price)] });
+  if (!paid) return send(402, { x402Version: 1, error: "X-PAYMENT header is required", accepts: [{ ...req402(u.pathname, price), ...(u.pathname === "/verify" ? scenario.tamper || {} : {}) }] });
   const settle = scenario.settle === undefined ? { success: true, transaction: "0xmock", network: "base" } : scenario.settle;
   const h = settle === null ? {} : { "x-payment-response": Buffer.from(JSON.stringify(settle)).toString("base64") };
   setTimeout(() => send(200, { ok: true }, h), scenario.delay || 0);
@@ -96,12 +97,30 @@ check(signed() === 1 && rs.filter((x) => x.o && x.o.settlement_status === "settl
 check(rs.filter((x) => x.isError).every((x) => /exceed DYOE_MAX_TOTAL_USD|refused/.test(typeof x.o === "string" ? x.o : JSON.stringify(x.o))), "the other two are refused before signing");
 await c.close();
 
-c = await mcp({ DYOE_MAX_TOTAL_USD: "0.10", DYOE_MAX_PAYMENT_USD: "0.10" });
+c = await mcp({ DYOE_MAX_TOTAL_USD: "0.02", DYOE_MAX_PAYMENT_USD: "0.10" });
 r = await run(c, {}, "dyoe_verify", { target: "example.com" });
-check(r.o.settlement_status === "settled" && r.o.budget.spent_usd === 0.05, "ordinary paid tool draws on the budget by the amount actually quoted ($0.05), not the listed price");
+check(r.o.settlement_status === "settled" && r.o.budget.spent_usd === 0.01, "older paid tool (/verify) pays the honest 402 and draws $0.01 from the budget");
 r = await run(c, {}, "dyoe_verify", { target: "example.com" });
 r = await run(c, {}, "dyoe_verify", { target: "example.com" });
 check(r.isError && log.length === 0, "and is refused once the budget is used");
+await c.close();
+
+console.log("1.1.1: older paid tools verify recipient, asset, network and amount before signing:");
+c = await mcp({ DYOE_MAX_TOTAL_USD: "1.00", DYOE_MAX_PAYMENT_USD: "0.10" });
+const tampers = [
+  [{ payTo: "0x000000000000000000000000000000000000dEaD" }, "payTo"],
+  [{ asset: "0x4200000000000000000000000000000000000006" }, "asset"],
+  [{ network: "base-sepolia" }, "network"],
+  [{ maxAmountRequired: "50000" }, "amount"],
+  [{ resource: "http://evil.example/verify" }, "resource"],
+];
+for (const [tamper, field] of tampers) {
+  r = await run(c, { tamper }, "dyoe_verify", { target: "example.com" });
+  const msg = typeof r.o === "string" ? r.o : JSON.stringify(r.o);
+  check(r.isError && signed() === 0 && /Refused before signing/.test(msg) && msg.includes(field), `/verify 402 with a wrong ${field} -> refused before signing, nothing paid`);
+}
+r = await run(c, {}, "dyoe_verify", { target: "example.com" });
+check(r.o.budget && r.o.budget.spent_usd === 0.01, "refused attempts held nothing: the budget only shows the one honest payment");
 await c.close();
 
 c = await mcp({ DYOE_MAX_TOTAL_USD: "abc" });

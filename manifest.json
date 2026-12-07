@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "dyoe-trust-mcp",
   "display_name": "DYOE Trust Tools (x402)",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "MCP server for DYOE's x402 tools: 24 pay-per-call tools (scam and trust checks, payment pre-flight, wallet screening, token risk verdicts for Base and Solana, approvals, data) plus a free token check. USDC on Base.",
   "long_description": "Each tool is one paid endpoint at agents.dyoeway.org, settled per call in USDC on Base via x402. Without a wallet the server runs in free PREVIEW mode and returns the 402 payment requirements. With a dedicated, low-balance wallet key it pays automatically, capped per call (default $0.10) and in total (DYOE_MAX_TOTAL_USD, default $1.00). dyoe_check_token is free and never pays; dyoe_token_verdict pays only DYOE's exact $0.02 terms.",
   "author": {
